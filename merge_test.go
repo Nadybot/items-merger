@@ -142,3 +142,17 @@ func TestBumpVersion(t *testing.T) {
 		t.Error("overflow accepted")
 	}
 }
+
+func TestUpdateSHA256SUMS(t *testing.T) {
+	dir := t.TempDir()
+	path := writeFile(t, dir, "SHA256SUMS", "aa  rk4-items.json\nbb  rk5-items.json\ncc  rk4-items.json.version\ndd  *rk5-items.json.version\nee  rk5-not-in-game.json\nff  rk5-items.json\n")
+	err := updateSHA256SUMS(path, map[string]string{"rk5-items.json": "11", "rk5-items.json.version": "22", "rk5-items.json.gz": "33"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(path)
+	want := "aa  rk4-items.json\n11  rk5-items.json\ncc  rk4-items.json.version\n22  rk5-items.json.version\nee  rk5-not-in-game.json\n33  rk5-items.json.gz\n"
+	if string(got) != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}

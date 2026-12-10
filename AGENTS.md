@@ -62,9 +62,18 @@ order so bots never see a new `.version` before the export:
 
 1. `<out>`: the export in the published layout (below).
 2. `<out>.gz` with `--gzip`.
-3. `SHA256SUMS` in the directory of `<out>`, `sha256sum(1)` format: the entry
-   for `<out>` (hash of the uncompressed file) is set, other lines are kept.
+3. `SHA256SUMS` in the directory of `<out>`, `sha256sum(1)` format: the
+   entries for `<out>` (hash of the uncompressed file) and `<out>.version` are
+   replaced in place (appended if missing), all other lines are kept. Nadybot
+   verifies both files; a stale `.version` hash would abort every bot's
+   update. The `.gz` gets no entry (bots hash the uncompressed data). The live
+   file is `https://items.aobots.org/SHA256SUMS`: one file for all
+   dimensions (`rk4`, `rk5`, `rk6` exports and `.version` files, the
+   not-in-game lists).
 4. `<out>.version`: the version plus a newline.
+
+Runs for several dimensions into the same directory must not run in
+parallel: `SHA256SUMS` is read, changed and rewritten without a lock.
 
 ### Published layout
 

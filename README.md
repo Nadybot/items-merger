@@ -31,9 +31,10 @@ items-merger --base base/rk5-items.json \
 | `--out`   | The export to write. Required. |
 | `--gzip`  | Also write `<out>.gz`. |
 
-It writes `<out>`, optionally `<out>.gz`, the entry for `<out>` in
-`SHA256SUMS` in the same directory (other entries are kept), and
-`<out>.version` last.
+It writes `<out>`, optionally `<out>.gz`, the entries for `<out>` and
+`<out>.version` in `SHA256SUMS` in the same directory (other entries are
+kept), and `<out>.version` last. Do not run it for several dimensions into the
+same directory at the same time.
 
 ### Version
 

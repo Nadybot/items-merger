@@ -1,5 +1,5 @@
 // Command items-merger merges patches into a Nadybot item data export and
-// writes the export, its .version file and its SHA256SUMS entry.
+// writes the export, its .version file and their SHA256SUMS entries.
 package main
 
 import (
@@ -85,11 +85,17 @@ func run() error {
 			return err
 		}
 	}
-	sum := sha256.Sum256(out.Bytes())
-	if err := updateSHA256SUMS(filepath.Join(filepath.Dir(outPath), "SHA256SUMS"), filepath.Base(outPath), hex.EncodeToString(sum[:])); err != nil {
+	// Bots verify both the export and its .version file against SHA256SUMS.
+	versionFile := []byte(base.Version + "\n")
+	name := filepath.Base(outPath)
+	sums := map[string]string{
+		name:              sha256Hex(out.Bytes()),
+		name + ".version": sha256Hex(versionFile),
+	}
+	if err := updateSHA256SUMS(filepath.Join(filepath.Dir(outPath), "SHA256SUMS"), sums); err != nil {
 		return err
 	}
-	if err := writeAtomic(outPath+".version", []byte(base.Version+"\n")); err != nil {
+	if err := writeAtomic(outPath+".version", versionFile); err != nil {
 		return err
 	}
 	fmt.Printf("%s: version %s, %d templates, %d families, %d patches\n", outPath, base.Version, len(base.Templates), len(base.Families), len(patches))
@@ -145,11 +151,17 @@ func writeAtomic(path string, data []byte) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// updateSHA256SUMS sets the entry for name and keeps all other lines.
-func updateSHA256SUMS(path, name, hash string) error {
-	line := hash + "  " + name
+func sha256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// updateSHA256SUMS sets the entries for the files in sums (name -> hash),
+// replacing their old lines in place, appends missing ones in name order and
+// keeps all other lines.
+func updateSHA256SUMS(path string, sums map[string]string) error {
 	var lines []string
-	found := false
+	written := map[string]bool{}
 	data, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -157,20 +169,30 @@ func updateSHA256SUMS(path, name, hash string) error {
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	for sc.Scan() {
 		l := sc.Text()
-		if f := strings.Fields(l); len(f) == 2 && strings.TrimPrefix(f[1], "*") == name {
-			if !found {
-				lines = append(lines, line)
+		if f := strings.Fields(l); len(f) == 2 {
+			name := strings.TrimPrefix(f[1], "*")
+			if hash, ok := sums[name]; ok {
+				if !written[name] {
+					lines = append(lines, hash+"  "+name)
+					written[name] = true
+				}
+				continue
 			}
-			found = true
-			continue
 		}
 		lines = append(lines, l)
 	}
 	if err := sc.Err(); err != nil {
 		return err
 	}
-	if !found {
-		lines = append(lines, line)
+	names := make([]string, 0, len(sums))
+	for name := range sums {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if !written[name] {
+			lines = append(lines, sums[name]+"  "+name)
+		}
 	}
 	return writeAtomic(path, []byte(strings.Join(lines, "\n")+"\n"))
 }
